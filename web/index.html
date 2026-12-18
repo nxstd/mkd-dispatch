@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Смена / Журнал АДС</title>
+  <link rel="icon" href="/style.css" type="text/css">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <strong>Смена</strong><span>Аварийно-диспетчерская служба</span>
+    <div class="time">Учебные часы <b id="clock"></b>
+      <button data-step="5">+5 мин</button><button data-step="15">+15 мин</button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <p role="alert" id="error" hidden></p>
+    <section class="intro">
+      <div><p class="label">Управление многоквартирным домом</p>
+        <h1>Журнал заявок</h1><p id="summary" aria-live="polite"></p>
+      </div>
+      <button id="open" class="primary">+ Новая заявка</button>
+    </section>
+    <div class="board">
+      <div>
+        <section>
+          <div class="section-title"><h2>План выездов</h2><span id="check"></span></div>
+          <p>До локализации отводится 30 минут. Оценка включает дорогу и работу на месте.</p>
+          <div id="queue"></div>
+          <button id="dispatch" class="primary" disabled>Утвердить план</button>
+        </section>
+        <section><h2>В работе и завершённые</h2><div id="active"></div></section>
+      </div>
+      <aside>
+        <section><h2>Бригады</h2><div id="crews"></div></section>
+        <section><h2>История смены</h2><div id="events"></div></section>
+      </aside>
+    </div>
+    <footer>Учебная модель. Запрос резерва сохраняется только в журнале. Персональные данные вводить нельзя.</footer>
+  </main>
+  <dialog>
+    <form>
+      <h2>Регистрация аварии</h2>
+      <label>Дом<select name="building"></select></label>
+      <label>Система<select name="system"></select></label>
+      <label>Место аварии<input name="place" required maxlength="80" placeholder="Например, подвал, секция 2"></label>
+      <p>Время регистрации по учебным часам. Без имён и телефонов.</p>
+      <div class="bar"><button type="button" id="cancel">Отмена</button><button class="primary">Зарегистрировать</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

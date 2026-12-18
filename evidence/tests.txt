@@ -1,0 +1,20 @@
+test_all_3_by_3_and_random (test_dispatch.Planning.test_all_3_by_3_and_random) ... ok
+test_augmenting_path (test_dispatch.Planning.test_augmenting_path) ... ok
+test_earlier_deadline (test_dispatch.Planning.test_earlier_deadline) ... ok
+test_exact_limit_and_expired (test_dispatch.Planning.test_exact_limit_and_expired) ... ok
+test_long_chain (test_dispatch.Planning.test_long_chain) ... ok
+test_tie_break (test_dispatch.Planning.test_tie_break) ... ok
+test_duplicate_reserve (test_dispatch.Storage.test_duplicate_reserve) ... ok
+test_invalid_input (test_dispatch.Storage.test_invalid_input) ... ok
+test_invalid_transitions (test_dispatch.Storage.test_invalid_transitions) ... ok
+test_no_double_booking (test_dispatch.Storage.test_no_double_booking) ... ok
+test_repeat_initialization (test_dispatch.Storage.test_repeat_initialization) ... ok
+test_rollback_on_divergence (test_dispatch.Storage.test_rollback_on_divergence) ... ok
+test_shift (test_dispatch.Storage.test_shift) ... ok
+test_stale_plan (test_dispatch.Storage.test_stale_plan) ... ok
+test_wrong_skill (test_dispatch.Storage.test_wrong_skill) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 3.328s
+
+OK

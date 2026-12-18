@@ -1,0 +1,5 @@
+__pycache__/
+*.sqlite*
+build/
+.ruff_cache/
+*.class

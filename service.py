@@ -3,6 +3,7 @@ import sqlite3
 
 from bridge import ROOT, run_java
 from planner import assign
+from reports import reports
 
 SYSTEMS = {'water': 'Водоснабжение', 'heat': 'Отопление', 'power': 'Электроснабжение'}
 
@@ -18,6 +19,7 @@ def initialize(db):
     db.executescript((ROOT / 'schema.sql').read_text(encoding='utf-8'))
     if db.execute('SELECT 1 FROM clock').fetchone() is None:
         db.executescript((ROOT / 'demo.sql').read_text(encoding='utf-8'))
+    db.executescript((ROOT / 'standby.sql').read_text(encoding='utf-8'))
 
 
 def rows(db, sql):
@@ -32,35 +34,49 @@ def snapshot(db):
     jobs = [tuple(row) for row in db.execute(
         'SELECT id, deadline-? FROM journal WHERE crew_id IS NULL ORDER BY id', (now(db),))]
     options = [tuple(row) for row in db.execute("""
-        SELECT t.id, s.crew_id, e.minutes
-        FROM ticket t JOIN skill s ON t.system=s.system
-        JOIN estimate e ON e.crew_id=s.crew_id AND e.building_id=t.building_id
-        WHERE t.crew_id IS NULL AND NOT EXISTS (
-            SELECT 1 FROM ticket a WHERE a.crew_id=s.crew_id AND a.localized IS NULL
-        ) ORDER BY t.id, s.crew_id""")]
+        SELECT ticket_id, crew_id, minutes FROM candidates
+        WHERE backup=0 ORDER BY ticket_id, crew_id""")]
     return jobs, options
 
 
-def state(db):
+def verified_plan(db):
     jobs, options = snapshot(db)
     plan = assign(jobs, options)
     alternative, _ = run_java([(jobs, options)])[0]
     if plan != alternative:
         raise RuntimeError('Планы Python и Java различаются. Назначение остановлено.')
+    return plan, options
+
+
+def state(db):
+    plan, options = verified_plan(db)
     return {
         'minute': now(db), 'systems': SYSTEMS,
         'buildings': rows(db, 'SELECT * FROM building ORDER BY id'),
-        'crews': rows(db, 'SELECT * FROM crew ORDER BY id'),
+        'crews': rows(db, '''SELECT c.*, s.crew_id IS NOT NULL AS backup
+                             FROM crew c LEFT JOIN standby s ON s.crew_id=c.id
+                             ORDER BY c.id'''),
         'skills': rows(db, 'SELECT * FROM skill ORDER BY crew_id, system'),
-        'tickets': rows(db, 'SELECT * FROM journal ORDER BY registered, id'),
+        'tickets': rows(db, 'SELECT * FROM response ORDER BY registered, id'),
+        'backups': rows(db, '''SELECT ticket_id, crew_id, minutes, name
+                              FROM candidates JOIN crew ON crew.id=crew_id
+                              WHERE backup=1 ORDER BY minutes, crew_id'''),
         'events': rows(db, 'SELECT * FROM event ORDER BY id DESC'),
-        'options': options, 'plan': plan,
+        'options': options, 'plan': plan, 'reports': reports(db),
     }
 
 
 def log(db, ticket, action):
     db.execute('INSERT INTO event(ticket_id, minute, action) VALUES (?,?,?)',
                (ticket, now(db), action))
+
+
+def dispatch(db, ticket, crew):
+    cursor = db.execute('UPDATE ticket SET crew_id=?, dispatched=? WHERE id=? AND crew_id IS NULL',
+                        (crew, now(db), ticket))
+    if cursor.rowcount != 1:
+        raise ValueError('Заявка уже назначена или не найдена')
+    log(db, ticket, 'dispatch')
 
 
 def positive(data, key):
@@ -89,22 +105,30 @@ def change(db, data):
                 (building, system, place.strip(), minute))
             log(db, cursor.lastrowid, 'register')
         elif action == 'dispatch':
-            plan = state(db)['plan']
+            plan, _ = verified_plan(db)
             if not plan or data.get('plan') != {str(k): v for k, v in plan.items()}:
                 raise ValueError('План пуст или изменился. Обновите журнал.')
             for ticket, crew in plan.items():
-                db.execute('UPDATE ticket SET crew_id=?, dispatched=? WHERE id=?',
-                           (crew, minute, ticket))
-                log(db, ticket, 'dispatch')
-        elif action == 'reserve':
+                dispatch(db, ticket, crew)
+        elif action in ('reserve', 'backup'):
             ticket = positive(data, 'id')
-            jobs, options = snapshot(db)
-            if ticket not in dict(jobs) or ticket in assign(jobs, options):
+            plan, _ = verified_plan(db)
+            job = db.execute("SELECT requested FROM response WHERE id=? AND status='new'",
+                             (ticket,)).fetchone()
+            if not job or ticket in plan:
                 raise ValueError('Эта заявка не требует ручного решения')
-            if db.execute("SELECT 1 FROM event WHERE ticket_id=? AND action='reserve'",
-                          (ticket,)).fetchone():
-                raise ValueError('Запрос уже отмечен')
-            log(db, ticket, action)
+            if action == 'reserve':
+                if job['requested'] is not None:
+                    raise ValueError('Запрос уже отмечен')
+                log(db, ticket, action)
+            else:
+                crew = positive(data, 'crew')
+                if job['requested'] is None:
+                    raise ValueError('Сначала запросите резерв')
+                if not db.execute('''SELECT 1 FROM candidates WHERE ticket_id=?
+                                     AND crew_id=? AND backup=1''', (ticket, crew)).fetchone():
+                    raise ValueError('Бригада резерва недоступна')
+                dispatch(db, ticket, crew)
         elif action == 'localize':
             ticket = positive(data, 'id')
             cursor = db.execute("""UPDATE ticket SET localized=?

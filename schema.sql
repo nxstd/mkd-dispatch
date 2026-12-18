@@ -56,3 +56,29 @@ SELECT t.*, b.address, c.name, t.registered + 30 AS deadline,
             ELSE 'new' END AS status
 FROM ticket t JOIN building b ON b.id = t.building_id
 LEFT JOIN crew c ON c.id = t.crew_id;
+
+CREATE TABLE IF NOT EXISTS standby (
+    crew_id INTEGER PRIMARY KEY REFERENCES crew
+);
+
+CREATE VIEW IF NOT EXISTS candidates AS
+SELECT t.id AS ticket_id, s.crew_id, e.minutes, r.crew_id IS NOT NULL AS backup
+FROM ticket t JOIN skill s ON t.system=s.system
+JOIN estimate e ON e.crew_id=s.crew_id AND e.building_id=t.building_id
+LEFT JOIN standby r ON r.crew_id=s.crew_id
+WHERE t.crew_id IS NULL AND NOT EXISTS (
+    SELECT 1 FROM ticket a WHERE a.crew_id=s.crew_id AND a.localized IS NULL
+);
+
+CREATE VIEW IF NOT EXISTS response AS
+SELECT j.*, c.minute AS now_minute, e.minutes AS forecast,
+       j.localized - j.registered AS elapsed,
+       j.deadline - COALESCE(j.localized, c.minute) AS margin,
+       r.minute AS requested, b.crew_id IS NOT NULL AS backup,
+       CASE j.system WHEN 'heat' THEN 'Отопление'
+                     WHEN 'power' THEN 'Электроснабжение'
+                     WHEN 'water' THEN 'Водоснабжение' END AS category
+FROM journal j CROSS JOIN clock c
+LEFT JOIN estimate e ON e.building_id=j.building_id AND e.crew_id=j.crew_id
+LEFT JOIN event r ON r.ticket_id=j.id AND r.action='reserve'
+LEFT JOIN standby b ON b.crew_id=j.crew_id;

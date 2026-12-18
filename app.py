@@ -31,7 +31,11 @@ class Handler(BaseHTTPRequestHandler):
     def api(self, data=None):
         try:
             with closing(connect(self.server.database)) as db:
-                self.reply(state(db) if data is None else change(db, data))
+                if data is None:
+                    db.execute('BEGIN')
+                    self.reply(state(db))
+                else:
+                    self.reply(change(db, data))
         except ValueError as exc:
             self.reply({'error': str(exc)}, code=400)
         except (sqlite3.Error, RuntimeError, subprocess.SubprocessError, OSError) as exc:
@@ -41,6 +45,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == '/api':
             self.api()
+        elif self.path == '/favicon.ico':
+            self.send_response(204)
+            self.end_headers()
         elif self.path in FILES:
             file, mime = FILES[self.path]
             self.reply((ROOT / 'web' / file).read_bytes(), mime)

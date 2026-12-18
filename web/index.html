@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Смена / Журнал АДС</title>
-  <link rel="icon" href="/style.css" type="text/css">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
 </head>
@@ -17,6 +16,11 @@
   </div></header>
   <main class="wrap">
     <p role="alert" id="error" hidden></p>
+    <nav aria-label="Разделы смены">
+      <a href="#journal" aria-current="page">Журнал</a>
+      <a href="#reports">Аналитика</a>
+    </nav>
+    <div id="journal">
     <section class="intro">
       <div><p class="label">Управление многоквартирным домом</p>
         <h1>Журнал заявок</h1><p id="summary" aria-live="polite"></p>
@@ -38,7 +42,26 @@
         <section><h2>История смены</h2><div id="events"></div></section>
       </aside>
     </div>
-    <footer>Учебная модель. Запрос резерва сохраняется только в журнале. Персональные данные вводить нельзя.</footer>
+    </div>
+    <div id="reports" hidden>
+      <section class="intro">
+        <div><p class="label">Сводка диспетчера</p><h1>Аналитика смены</h1></div>
+        <button id="refresh">Обновить данные</button>
+      </section>
+      <dl id="metrics"></dl>
+      <div id="progress" aria-hidden="true"></div>
+      <p class="explain">Доля заявок в срок учитывает только завершённые выезды. Красный участок показывает опоздания.</p>
+      <div class="report-controls">
+        <label>Отчёт<select id="report-select"></select></label>
+        <button class="primary" id="csv">Скачать CSV</button>
+      </div>
+      <p id="description"></p>
+      <div class="sheet" tabindex="0" role="region" aria-label="Результаты запроса">
+        <table id="result"></table>
+      </div>
+      <details><summary>Показать SQL-запрос</summary><pre id="query"></pre></details>
+    </div>
+    <footer>Учебная смена. Программа не вызывает аварийные службы. Используйте только вымышленные данные.</footer>
   </main>
   <dialog>
     <form>
